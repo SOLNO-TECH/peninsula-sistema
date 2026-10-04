@@ -159,28 +159,8 @@ export function ContactForm() {
       <main className="gate-form">
         <div className="gate-form-inner">
           <header className="gate-form-head">
-            <div className="gate-form-head-row">
-              <div>
-                <h2>{t.formTitle}</h2>
-                <p>{t.formIntro}</p>
-              </div>
-              <div className="lang-switch lang-switch-form" role="group" aria-label="Language">
-                <button
-                  type="button"
-                  className={`lang-btn${lang === 'es' ? ' active' : ''}`}
-                  onClick={() => switchLang('es')}
-                >
-                  ES
-                </button>
-                <button
-                  type="button"
-                  className={`lang-btn${lang === 'en' ? ' active' : ''}`}
-                  onClick={() => switchLang('en')}
-                >
-                  EN
-                </button>
-              </div>
-            </div>
+            <h2>{t.formTitle}</h2>
+            <p>{t.formIntro}</p>
           </header>
 
           {success && (

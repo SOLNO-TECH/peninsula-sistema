@@ -94,7 +94,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(1.35rem + var(--safe-top)) clamp(1.25rem, 3vw, 2.5rem)
+  padding: calc(2.75rem + var(--safe-top)) clamp(1.5rem, 3vw, 2.75rem)
     calc(2rem + var(--safe-bottom));
   overflow: hidden;
   background: var(--navy-deep);
@@ -155,34 +155,12 @@ button {
   color: var(--navy);
 }
 
-.lang-switch-form {
-  border-color: var(--navy);
-  background: #fff;
-  flex-shrink: 0;
-}
-
-.lang-switch-form .lang-btn {
-  color: var(--muted);
-}
-
-.lang-switch-form .lang-btn.active {
-  background: var(--navy);
-  color: #fff;
-}
-
 .app-build {
   margin: 0.75rem 0 0;
   text-align: center;
   font-size: 0.68rem;
   letter-spacing: 0.04em;
   color: #9aa6b2;
-}
-
-.gate-form-head-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
 }
 
 .ad-readonly-note {
@@ -282,7 +260,7 @@ button {
   width: 100%;
   max-width: min(640px, 100%);
   margin: 0 auto;
-  padding: clamp(1.25rem, 3vh, 2.5rem) clamp(1rem, 3vw, 2rem)
+  padding: clamp(2.5rem, 5vh, 3.25rem) clamp(1.25rem, 3vw, 2.25rem)
     calc(clamp(1.25rem, 3vh, 2.5rem) + var(--safe-bottom));
   animation: gate-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1545,7 +1523,7 @@ button {
 
   .gate-form-inner {
     max-width: 640px;
-    padding: 1.35rem max(1rem, var(--safe-x)) calc(1.75rem + var(--safe-bottom));
+    padding: 2.25rem max(1rem, var(--safe-x)) calc(1.75rem + var(--safe-bottom));
   }
 
   .page-shell {
