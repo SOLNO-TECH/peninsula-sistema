@@ -36,7 +36,7 @@ app.get('/api/version', async (_req, res) => {
   res.json({
     ok: true,
     build: buildId || 'unknown',
-    features: ['i18n', 'lobby', 'reception-email'],
+    features: ['i18n', 'lobby', 'reception-email', 'authorized-emails', 'max-15-days'],
   })
 })
 

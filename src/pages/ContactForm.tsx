@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { InputField, SelectField, TextAreaField } from '../components/FormField'
+import { EmailPicker } from '../components/EmailPicker'
 import { addSubmission } from '../services/submissions'
 import { sendSubmissionEmail } from '../services/email'
 import {
@@ -25,6 +26,7 @@ import {
   tipoIngresoOptions,
   type Lang,
 } from '../i18n/form'
+import { addIsoDays, inclusiveDays, isAllowedEmail, MAX_WORK_DAYS } from '../lib/accessRules'
 
 const INITIAL = {
   departamento: '',
@@ -62,7 +64,14 @@ export function ContactForm() {
 
   function setField<K extends keyof typeof INITIAL>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }))
-    setErrors((prev) => ({ ...prev, [key]: undefined }))
+    setErrors((prev) => {
+      const next = { ...prev, [key]: undefined }
+      if (key === 'fechaInicio' || key === 'fechaFin') {
+        next.fechaInicio = undefined
+        next.fechaFin = undefined
+      }
+      return next
+    })
     setSuccess(false)
     setSubmitError('')
   }
@@ -72,13 +81,15 @@ export function ContactForm() {
     if (!form.departamento.trim()) next.departamento = t.errDepartamento
     if (!form.empresa.trim()) next.empresa = t.errEmpresa
     if (!form.autorizado) next.autorizado = t.errAutorizado
-    if (!form.email.trim()) next.email = t.errEmail
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
-      next.email = t.errEmailInvalid
+    if (!isAllowedEmail(form.email)) next.email = t.errEmailUnauthorized
     if (!form.fechaInicio) next.fechaInicio = t.errFechaInicio
     if (!form.fechaFin) next.fechaFin = t.errFechaFin
-    if (form.fechaInicio && form.fechaFin && form.fechaFin < form.fechaInicio)
-      next.fechaFin = t.errFechaOrden
+    if (form.fechaInicio && form.fechaFin) {
+      const days = inclusiveDays(form.fechaInicio, form.fechaFin)
+      if (days == null) next.fechaFin = t.errFechaFin
+      else if (days < 1) next.fechaFin = t.errFechaOrden
+      else if (days > MAX_WORK_DAYS) next.fechaFin = t.errFechaRango
+    }
     if (!form.tipoIngreso) next.tipoIngreso = t.errTipo
     if (!form.descripcion.trim()) next.descripcion = t.errDescripcion
     return next
@@ -220,17 +231,20 @@ export function ContactForm() {
                 error={errors.autorizado}
               />
 
-              <InputField
+              <EmailPicker
                 label={t.email}
                 required
-                type="email"
-                inputMode="email"
                 icon={<IconMail />}
+                lang={lang}
                 placeholder={t.emailPh}
+                hint={t.emailHint}
+                emptyText={t.emailEmpty}
+                noMatchText={t.emailNoMatch}
+                moreText={t.emailMore}
+                unitLabel={t.emailUnit}
                 value={form.email}
-                onChange={(e) => setField('email', e.target.value)}
+                onChange={(email) => setField('email', email)}
                 error={errors.email}
-                autoComplete="email"
               />
 
               <InputField
@@ -259,10 +273,17 @@ export function ContactForm() {
                 required
                 type="date"
                 icon={<IconCalendar />}
+                min={form.fechaInicio || undefined}
+                max={
+                  form.fechaInicio
+                    ? (addIsoDays(form.fechaInicio, MAX_WORK_DAYS - 1) ?? undefined)
+                    : undefined
+                }
                 value={form.fechaFin}
                 onChange={(e) => setField('fechaFin', e.target.value)}
                 error={errors.fechaFin}
               />
+              <p className="fx-span-2 fx-hint">{t.fechaHint}</p>
 
               <div className="fx-span-2">
                 <SelectField

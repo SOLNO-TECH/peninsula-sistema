@@ -469,6 +469,67 @@ button {
   color: var(--danger);
 }
 
+.fx-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.email-picker {
+  position: relative;
+  display: block;
+}
+
+.email-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-soft);
+}
+
+.email-menu-note {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.email-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.email-option strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.email-option small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.email-option.active,
+.email-option:hover {
+  background: #f3f7fb;
+}
+
 .gate-actions {
   display: flex;
   flex-wrap: wrap;

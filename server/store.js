@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { accessError } from './accessRules.js'
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'submissions.json')
@@ -46,7 +47,7 @@ export async function createSubmission(payload) {
     empresa: String(payload.empresa || '').trim(),
     trabajadores: String(payload.trabajadores || '').trim(),
     autorizado: String(payload.autorizado || '').trim(),
-    email: String(payload.email || '').trim(),
+    email: String(payload.email || '').trim().toLowerCase(),
     telefono: String(payload.telefono || '').trim(),
     fechaInicio: String(payload.fechaInicio || '').trim(),
     fechaFin: String(payload.fechaFin || '').trim(),
@@ -72,6 +73,13 @@ export async function createSubmission(payload) {
       err.status = 400
       throw err
     }
+  }
+
+  const problem = accessError(submission)
+  if (problem) {
+    const err = new Error(problem)
+    err.status = 400
+    throw err
   }
 
   const all = await readAll()

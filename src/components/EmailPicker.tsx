@@ -1,0 +1,201 @@
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { AUTHORIZED_EMAILS, type AuthorizedEmail } from '../lib/accessRules'
+import type { Lang } from '../i18n/form'
+
+const STATUS_EN: Record<string, string> = {
+  Propietario: 'Owner',
+  Administrador: 'Administrator',
+  'Fam. Aut.': 'Authorized family',
+  Mantenimiento: 'Maintenance',
+  Otro: 'Other',
+  Asistente: 'Assistant',
+}
+
+const RESULT_LIMIT = 8
+
+function statusLabel(status: string, lang: Lang) {
+  if (lang === 'en') return STATUS_EN[status] ?? status
+  return status
+}
+
+interface EmailPickerProps {
+  label: string
+  required?: boolean
+  error?: string
+  hint?: string
+  value: string
+  lang: Lang
+  placeholder: string
+  emptyText: string
+  noMatchText: string
+  moreText: string
+  unitLabel: string
+  icon?: ReactNode
+  onChange: (email: string) => void
+}
+
+export function EmailPicker({
+  label,
+  required,
+  error,
+  hint,
+  value,
+  lang,
+  placeholder,
+  emptyText,
+  noMatchText,
+  moreText,
+  unitLabel,
+  icon,
+  onChange,
+}: EmailPickerProps) {
+  const rootRef = useRef<HTMLLabelElement>(null)
+  const choosingRef = useRef(false)
+  const listId = useId()
+  const [query, setQuery] = useState(value)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+
+  useEffect(() => {
+    setQuery(value)
+  }, [value])
+
+  const needle = query.trim().toLowerCase()
+  const { matches, hidden } = useMemo(() => {
+    if (needle.length < 2) return { matches: [] as AuthorizedEmail[], hidden: 0 }
+    const ranked = AUTHORIZED_EMAILS.filter(
+      (record) =>
+        record.email.includes(needle) ||
+        record.unit.toLowerCase().includes(needle) ||
+        record.status.toLowerCase().includes(needle),
+    ).sort((a, b) => {
+      const score = (record: AuthorizedEmail) =>
+        record.email.startsWith(needle) ? 0 : record.email.includes(needle) ? 1 : 2
+      return score(a) - score(b) || a.email.localeCompare(b.email) || a.unit.localeCompare(b.unit)
+    })
+    return { matches: ranked.slice(0, RESULT_LIMIT), hidden: Math.max(0, ranked.length - RESULT_LIMIT) }
+  }, [needle])
+
+  useEffect(() => {
+    setActive(0)
+  }, [needle])
+
+  function choose(record: AuthorizedEmail) {
+    choosingRef.current = true
+    onChange(record.email)
+    setQuery(record.email)
+    setOpen(false)
+  }
+
+  function commitQuery() {
+    if (AUTHORIZED_EMAILS.some((record) => record.email === needle)) {
+      onChange(needle)
+      setQuery(needle)
+    } else if (needle !== value) {
+      onChange('')
+    }
+    setOpen(false)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setOpen(true)
+      setActive((index) => Math.min(index + 1, Math.max(matches.length - 1, 0)))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((index) => Math.max(index - 1, 0))
+    } else if (event.key === 'Enter' && open && matches[active]) {
+      event.preventDefault()
+      choose(matches[active])
+    } else if (event.key === 'Escape') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <label className={`fx email-field${error ? ' fx-error' : ''}`} ref={rootRef}>
+      <span className="fx-label">
+        {label}
+        {required && <span className="fx-req">*</span>}
+      </span>
+      <span className={`fx-control email-picker${icon ? ' has-icon' : ''}`}>
+        {icon && <span className="fx-icon">{icon}</span>}
+        <input
+          className="fx-input"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-invalid={!!error}
+          aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
+          placeholder={placeholder}
+          value={query}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="email"
+          autoComplete="off"
+          onChange={(event) => {
+            const next = event.target.value
+            setQuery(next)
+            setOpen(true)
+            if (next.trim().toLowerCase() !== value) onChange('')
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => {
+            window.setTimeout(() => {
+              if (choosingRef.current) {
+                choosingRef.current = false
+                setOpen(false)
+                return
+              }
+              commitQuery()
+            }, 120)
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {open && (
+          <div className="email-menu" id={listId} role="listbox">
+            {needle.length < 2 && <p className="email-menu-note">{emptyText}</p>}
+            {needle.length >= 2 && matches.length === 0 && (
+              <p className="email-menu-note">{noMatchText}</p>
+            )}
+            {matches.map((record, index) => (
+              <div
+                key={`${record.email}|${record.unit}|${record.status}`}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                className={`email-option${index === active ? ' active' : ''}`}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(record)}
+              >
+                <strong>{record.email}</strong>
+                <small>
+                  {unitLabel} {record.unit} · {statusLabel(record.status, lang)}
+                </small>
+              </div>
+            ))}
+            {hidden > 0 && <p className="email-menu-note">{moreText}</p>}
+          </div>
+        )}
+      </span>
+      {hint && !error && <span className="fx-hint">{hint}</span>}
+      {error && (
+        <span className="fx-error-text" role="alert">
+          {error}
+        </span>
+      )}
+    </label>
+  )
+}
