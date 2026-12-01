@@ -122,6 +122,11 @@
   {
     "email": "alejandro@destinorentals.com",
     "status": "Administrador",
+    "unit": "2PHHF2"
+  },
+  {
+    "email": "alejandro@destinorentals.com",
+    "status": "Administrador",
     "unit": "5DF2"
   },
   {
@@ -208,11 +213,6 @@
     "email": "amir.durrani67@gmail.com",
     "status": "Fam. Aut.",
     "unit": "1PHIF3"
-  },
-  {
-    "email": "amparotaylor@yahoo.com",
-    "status": "Propietario",
-    "unit": "2EF3"
   },
   {
     "email": "amparotaylor@yahoo.com",
@@ -1348,11 +1348,6 @@
     "email": "herbert.taylor@connectmexico.com",
     "status": "Propietario",
     "unit": "7FF1"
-  },
-  {
-    "email": "herbert.taylor@connectmexico.com.mx",
-    "status": "Propietario",
-    "unit": "2EF3"
   },
   {
     "email": "heriberto.garduno@grupeg.com",
@@ -2537,11 +2532,6 @@
   {
     "email": "paulina.castro@connectmexico.com.mx",
     "status": "Administrador",
-    "unit": "2EF3"
-  },
-  {
-    "email": "paulina.castro@connectmexico.com.mx",
-    "status": "Administrador",
     "unit": "6OF1"
   },
   {
@@ -2725,6 +2715,11 @@
     "unit": "2CF2"
   },
   {
+    "email": "roberto@vidatza.com",
+    "status": "Administrador",
+    "unit": "3AF1"
+  },
+  {
     "email": "robertoolivomodelo@gmail.com",
     "status": "Administrador",
     "unit": "0GF3"
@@ -2893,6 +2888,11 @@
     "email": "sonia.vegadurrani@gmail.com",
     "status": "Propietario",
     "unit": "1PHIF3"
+  },
+  {
+    "email": "spartida@iteso.mx",
+    "status": "Propietario",
+    "unit": "2EF3"
   },
   {
     "email": "spc.autodromo@hotmail.com",
