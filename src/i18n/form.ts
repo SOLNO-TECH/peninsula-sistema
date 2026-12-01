@@ -25,18 +25,21 @@ const copy = {
     successTitle: 'Solicitud enviada',
     successBody: 'Se notificó por correo a la administración.',
     departamento: 'Departamento',
-    departamentoPh: 'Ej. Torre A · 1204',
+    departamentoPh: 'Se llena con la unidad del correo',
     empresa: 'Empresa / Proveedor',
     empresaPh: 'Nombre de la empresa',
     trabajadores: 'Nombre de trabajadores',
     trabajadoresPh: 'Quiénes ingresarán',
     autorizado: 'Autorizado',
+    autorizadoPh: 'Se llena con el estatus del correo',
     email: 'Correo electrónico',
     emailPh: 'Busca tu correo autorizado',
     emailHint: 'Solo puedes elegir un correo registrado del residencial.',
     emailEmpty: 'Escribe al menos 2 letras para buscar.',
     emailNoMatch: 'Ese correo no está autorizado.',
     emailMore: 'Sigue escribiendo para reducir la lista.',
+    emailAmbiguous: 'Este correo tiene varias unidades. Elige una de la lista.',
+    lockedHint: 'Dato del correo. No se puede cambiar.',
     emailUnit: 'Unidad',
     telefono: 'Teléfono autorizado',
     telefonoPh: '+52 55 0000 0000',
@@ -50,12 +53,13 @@ const copy = {
     clear: 'Limpiar',
     send: 'Enviar',
     sending: 'Enviando…',
-    errDepartamento: 'Indica el departamento',
+    errDepartamento: 'Elige un correo para llenar el departamento',
     errEmpresa: 'Indica la empresa o proveedor',
-    errAutorizado: 'Selecciona quién autoriza',
+    errAutorizado: 'Elige un correo para llenar el estatus',
     errEmail: 'El correo es obligatorio',
     errEmailInvalid: 'Correo no válido',
     errEmailUnauthorized: 'Elige un correo de la lista autorizada.',
+    errEmailUnit: 'Elige la unidad que corresponde a ese correo.',
     errFechaInicio: 'Indica la fecha de inicio',
     errFechaFin: 'Indica la fecha de fin',
     errFechaOrden: 'La fecha fin no puede ser anterior al inicio.',
@@ -83,18 +87,21 @@ const copy = {
     successTitle: 'Request submitted',
     successBody: 'Management was notified by email.',
     departamento: 'Unit / Department',
-    departamentoPh: 'E.g. Tower A · 1204',
+    departamentoPh: 'Filled with the email’s unit',
     empresa: 'Company / Vendor',
     empresaPh: 'Company name',
     trabajadores: 'Worker names',
     trabajadoresPh: 'Who will enter',
     autorizado: 'Authorized by',
+    autorizadoPh: 'Filled with the role on the email',
     email: 'Email',
     emailPh: 'Search your authorized email',
     emailHint: 'You can only choose an email registered with the residential.',
     emailEmpty: 'Type at least 2 letters to search.',
     emailNoMatch: 'That email is not authorized.',
     emailMore: 'Keep typing to narrow the list.',
+    emailAmbiguous: 'This email has several units. Choose one from the list.',
+    lockedHint: 'From the email. It cannot be changed.',
     emailUnit: 'Unit',
     telefono: 'Authorized phone',
     telefonoPh: '+52 55 0000 0000',
@@ -108,12 +115,13 @@ const copy = {
     clear: 'Clear',
     send: 'Submit',
     sending: 'Sending…',
-    errDepartamento: 'Enter the unit / department',
+    errDepartamento: 'Choose an email to fill the unit',
     errEmpresa: 'Enter the company or vendor',
-    errAutorizado: 'Select who authorizes',
+    errAutorizado: 'Choose an email to fill the role',
     errEmail: 'Email is required',
     errEmailInvalid: 'Invalid email',
     errEmailUnauthorized: 'Choose an email from the authorized list.',
+    errEmailUnit: 'Choose the unit that belongs to that email.',
     errFechaInicio: 'Enter the start date',
     errFechaFin: 'Enter the end date',
     errFechaOrden: 'The end date cannot be before the start date.',
@@ -139,12 +147,18 @@ export function getFormCopy(lang: Lang): FormCopy {
   return copy[lang]
 }
 
-export function autorizadoOptions(lang: Lang) {
-  const t = copy[lang]
-  return [
-    { value: 'propietario', label: t.propietario },
-    { value: 'administrador', label: t.administrador },
-  ]
+const STATUS_EN: Record<string, string> = {
+  Propietario: 'Owner',
+  Administrador: 'Administrator',
+  'Fam. Aut.': 'Authorized family',
+  Mantenimiento: 'Maintenance',
+  Otro: 'Other',
+  Asistente: 'Assistant',
+}
+
+export function statusLabel(status: string, lang: Lang) {
+  if (lang === 'en') return STATUS_EN[status] ?? status
+  return status
 }
 
 export function tipoIngresoOptions(lang: Lang) {

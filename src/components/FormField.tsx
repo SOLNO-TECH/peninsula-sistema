@@ -9,11 +9,12 @@ interface FieldShellProps {
   label: string
   required?: boolean
   error?: string
+  hint?: string
   icon?: ReactNode
   children: ReactNode
 }
 
-function FieldShell({ label, required, error, icon, children }: FieldShellProps) {
+function FieldShell({ label, required, error, hint, icon, children }: FieldShellProps) {
   return (
     <label className={`fx${error ? ' fx-error' : ''}`}>
       <span className="fx-label">
@@ -24,6 +25,7 @@ function FieldShell({ label, required, error, icon, children }: FieldShellProps)
         {icon && <span className="fx-icon">{icon}</span>}
         {children}
       </span>
+      {hint && !error && <span className="fx-hint">{hint}</span>}
       {error && (
         <span className="fx-error-text" role="alert">
           {error}
@@ -36,12 +38,13 @@ function FieldShell({ label, required, error, icon, children }: FieldShellProps)
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
   error?: string
+  hint?: string
   icon?: ReactNode
 }
 
-export function InputField({ label, error, required, icon, ...props }: InputFieldProps) {
+export function InputField({ label, error, hint, required, icon, ...props }: InputFieldProps) {
   return (
-    <FieldShell label={label} required={required} error={error} icon={icon}>
+    <FieldShell label={label} required={required} error={error} hint={hint} icon={icon}>
       <input className="fx-input" required={required} aria-invalid={!!error} {...props} />
     </FieldShell>
   )

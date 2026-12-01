@@ -19,14 +19,21 @@ import {
 } from '../components/Icons'
 import { PoweredBy } from '../components/PoweredBy'
 import {
-  autorizadoOptions,
   getFormCopy,
   LANG_KEY,
   readLang,
+  statusLabel,
   tipoIngresoOptions,
   type Lang,
 } from '../i18n/form'
-import { addIsoDays, inclusiveDays, isAllowedEmail, MAX_WORK_DAYS } from '../lib/accessRules'
+import {
+  addIsoDays,
+  inclusiveDays,
+  isAllowedEmail,
+  isAuthorizedAssignment,
+  MAX_WORK_DAYS,
+  type AuthorizedEmail,
+} from '../lib/accessRules'
 
 const INITIAL = {
   departamento: '',
@@ -62,6 +69,23 @@ export function ContactForm() {
     setErrors({})
   }
 
+  function applyRecord(record: AuthorizedEmail | null) {
+    setForm((prev) => ({
+      ...prev,
+      email: record?.email ?? '',
+      departamento: record?.unit ?? '',
+      autorizado: record?.status ?? '',
+    }))
+    setErrors((prev) => ({
+      ...prev,
+      email: undefined,
+      departamento: undefined,
+      autorizado: undefined,
+    }))
+    setSuccess(false)
+    setSubmitError('')
+  }
+
   function setField<K extends keyof typeof INITIAL>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }))
     setErrors((prev) => {
@@ -82,6 +106,9 @@ export function ContactForm() {
     if (!form.empresa.trim()) next.empresa = t.errEmpresa
     if (!form.autorizado) next.autorizado = t.errAutorizado
     if (!isAllowedEmail(form.email)) next.email = t.errEmailUnauthorized
+    else if (!isAuthorizedAssignment(form.email, form.departamento, form.autorizado)) {
+      next.email = t.errEmailUnit
+    }
     if (!form.fechaInicio) next.fechaInicio = t.errFechaInicio
     if (!form.fechaFin) next.fechaFin = t.errFechaFin
     if (form.fechaInicio && form.fechaFin) {
@@ -192,14 +219,45 @@ export function ContactForm() {
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="fx-grid">
+              <div className="fx-span-2">
+                <EmailPicker
+                  label={t.email}
+                  required
+                  icon={<IconMail />}
+                  lang={lang}
+                  placeholder={t.emailPh}
+                  hint={t.emailHint}
+                  emptyText={t.emailEmpty}
+                  noMatchText={t.emailNoMatch}
+                  moreText={t.emailMore}
+                  ambiguousText={t.emailAmbiguous}
+                  unitLabel={t.emailUnit}
+                  value={form.email}
+                  onChange={applyRecord}
+                  error={errors.email}
+                />
+              </div>
+
               <InputField
                 label={t.departamento}
                 required
+                readOnly
                 icon={<IconBuilding />}
                 placeholder={t.departamentoPh}
                 value={form.departamento}
-                onChange={(e) => setField('departamento', e.target.value)}
+                hint={t.lockedHint}
                 error={errors.departamento}
+              />
+
+              <InputField
+                label={t.autorizado}
+                required
+                readOnly
+                icon={<IconUser />}
+                placeholder={t.autorizadoPh}
+                value={form.autorizado ? statusLabel(form.autorizado, lang) : ''}
+                hint={t.lockedHint}
+                error={errors.autorizado}
               />
 
               <InputField
@@ -218,33 +276,6 @@ export function ContactForm() {
                 placeholder={t.trabajadoresPh}
                 value={form.trabajadores}
                 onChange={(e) => setField('trabajadores', e.target.value)}
-              />
-
-              <SelectField
-                label={t.autorizado}
-                required
-                icon={<IconUser />}
-                placeholder={t.selectPlaceholder}
-                options={autorizadoOptions(lang)}
-                value={form.autorizado}
-                onChange={(e) => setField('autorizado', e.target.value)}
-                error={errors.autorizado}
-              />
-
-              <EmailPicker
-                label={t.email}
-                required
-                icon={<IconMail />}
-                lang={lang}
-                placeholder={t.emailPh}
-                hint={t.emailHint}
-                emptyText={t.emailEmpty}
-                noMatchText={t.emailNoMatch}
-                moreText={t.emailMore}
-                unitLabel={t.emailUnit}
-                value={form.email}
-                onChange={(email) => setField('email', email)}
-                error={errors.email}
               />
 
               <InputField

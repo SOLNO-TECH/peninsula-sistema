@@ -16,6 +16,22 @@ export function isAllowedEmail(email: string) {
   return allowed.has(email.trim().toLowerCase())
 }
 
+export function recordsForEmail(email: string) {
+  const needle = email.trim().toLowerCase()
+  return AUTHORIZED_EMAILS.filter((record) => record.email === needle)
+}
+
+/** La unidad y el estatus tienen que ser los de una fila de ese correo. */
+export function isAuthorizedAssignment(email: string, unit: string, status: string) {
+  const needle = email.trim().toLowerCase()
+  const unitValue = unit.trim()
+  const statusValue = status.trim()
+  return AUTHORIZED_EMAILS.some(
+    (record) =>
+      record.email === needle && record.unit === unitValue && record.status === statusValue,
+  )
+}
+
 export function parseIsoDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return null

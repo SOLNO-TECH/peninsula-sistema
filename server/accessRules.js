@@ -22,12 +22,28 @@ function loadRecords() {
   throw new Error('No se encontró la lista de correos autorizados')
 }
 
-const allowed = new Set(loadRecords().map((record) => String(record.email).toLowerCase()))
+const records = loadRecords().map((record) => ({
+  email: String(record.email || '').trim().toLowerCase(),
+  status: String(record.status || '').trim(),
+  unit: String(record.unit || '').trim(),
+}))
+
+const allowed = new Set(records.map((record) => record.email))
 
 export const MAX_WORK_DAYS = 15
 
 export function isAllowedEmail(email) {
   return allowed.has(String(email || '').trim().toLowerCase())
+}
+
+export function isAuthorizedAssignment(email, unit, status) {
+  const needle = String(email || '').trim().toLowerCase()
+  const unitValue = String(unit || '').trim()
+  const statusValue = String(status || '').trim()
+  return records.some(
+    (record) =>
+      record.email === needle && record.unit === unitValue && record.status === statusValue,
+  )
 }
 
 export function parseIsoDate(value) {
@@ -57,6 +73,11 @@ export function inclusiveDays(start, end) {
 export function accessError(submission) {
   if (!isAllowedEmail(submission.email)) {
     return 'El correo no está autorizado. Elige uno de la lista del residencial.'
+  }
+  if (
+    !isAuthorizedAssignment(submission.email, submission.departamento, submission.autorizado)
+  ) {
+    return 'La unidad y el estatus no coinciden con ese correo.'
   }
   const days = inclusiveDays(submission.fechaInicio, submission.fechaFin)
   if (days == null) return 'Las fechas no son válidas.'

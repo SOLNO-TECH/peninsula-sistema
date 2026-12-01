@@ -8,23 +8,9 @@ import {
   type ReactNode,
 } from 'react'
 import { AUTHORIZED_EMAILS, type AuthorizedEmail } from '../lib/accessRules'
-import type { Lang } from '../i18n/form'
-
-const STATUS_EN: Record<string, string> = {
-  Propietario: 'Owner',
-  Administrador: 'Administrator',
-  'Fam. Aut.': 'Authorized family',
-  Mantenimiento: 'Maintenance',
-  Otro: 'Other',
-  Asistente: 'Assistant',
-}
+import { statusLabel, type Lang } from '../i18n/form'
 
 const RESULT_LIMIT = 8
-
-function statusLabel(status: string, lang: Lang) {
-  if (lang === 'en') return STATUS_EN[status] ?? status
-  return status
-}
 
 interface EmailPickerProps {
   label: string
@@ -38,8 +24,9 @@ interface EmailPickerProps {
   noMatchText: string
   moreText: string
   unitLabel: string
+  ambiguousText: string
   icon?: ReactNode
-  onChange: (email: string) => void
+  onChange: (record: AuthorizedEmail | null) => void
 }
 
 export function EmailPicker({
@@ -54,6 +41,7 @@ export function EmailPicker({
   noMatchText,
   moreText,
   unitLabel,
+  ambiguousText,
   icon,
   onChange,
 }: EmailPickerProps) {
@@ -63,6 +51,7 @@ export function EmailPicker({
   const [query, setQuery] = useState(value)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [ambiguous, setAmbiguous] = useState(false)
 
   useEffect(() => {
     setQuery(value)
@@ -90,17 +79,28 @@ export function EmailPicker({
 
   function choose(record: AuthorizedEmail) {
     choosingRef.current = true
-    onChange(record.email)
+    setAmbiguous(false)
+    onChange(record)
     setQuery(record.email)
     setOpen(false)
   }
 
   function commitQuery() {
-    if (AUTHORIZED_EMAILS.some((record) => record.email === needle)) {
-      onChange(needle)
-      setQuery(needle)
+    if (needle === value && value) {
+      setOpen(false)
+      return
+    }
+    const exact = AUTHORIZED_EMAILS.filter((record) => record.email === needle)
+    if (exact.length === 1) {
+      setAmbiguous(false)
+      onChange(exact[0])
+      setQuery(exact[0].email)
+    } else if (exact.length > 1) {
+      setAmbiguous(true)
+      onChange(null)
     } else if (needle !== value) {
-      onChange('')
+      setAmbiguous(false)
+      onChange(null)
     }
     setOpen(false)
   }
@@ -121,8 +121,10 @@ export function EmailPicker({
     }
   }
 
+  const shownError = error || (ambiguous ? ambiguousText : '')
+
   return (
-    <label className={`fx email-field${error ? ' fx-error' : ''}`} ref={rootRef}>
+    <label className={`fx email-field${shownError ? ' fx-error' : ''}`} ref={rootRef}>
       <span className="fx-label">
         {label}
         {required && <span className="fx-req">*</span>}
@@ -135,7 +137,7 @@ export function EmailPicker({
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-invalid={!!error}
+          aria-invalid={!!shownError}
           aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
           placeholder={placeholder}
           value={query}
@@ -148,7 +150,8 @@ export function EmailPicker({
             const next = event.target.value
             setQuery(next)
             setOpen(true)
-            if (next.trim().toLowerCase() !== value) onChange('')
+            setAmbiguous(false)
+            if (next.trim().toLowerCase() !== value) onChange(null)
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => {
@@ -190,10 +193,10 @@ export function EmailPicker({
           </div>
         )}
       </span>
-      {hint && !error && <span className="fx-hint">{hint}</span>}
-      {error && (
+      {hint && !shownError && <span className="fx-hint">{hint}</span>}
+      {shownError && (
         <span className="fx-error-text" role="alert">
-          {error}
+          {shownError}
         </span>
       )}
     </label>
