@@ -53,6 +53,7 @@ export function InputField({ label, error, hint, required, icon, ...props }: Inp
 interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label: string
   error?: string
+  hint?: string
   icon?: ReactNode
   placeholder?: string
   options: { value: string; label: string }[]
@@ -61,6 +62,7 @@ interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
 export function SelectField({
   label,
   error,
+  hint,
   required,
   icon,
   placeholder = 'Selecciona una opción',
@@ -68,7 +70,7 @@ export function SelectField({
   ...props
 }: SelectFieldProps) {
   return (
-    <FieldShell label={label} required={required} error={error} icon={icon}>
+    <FieldShell label={label} required={required} error={error} hint={hint} icon={icon}>
       <select className="fx-input fx-select" required={required} aria-invalid={!!error} {...props}>
         <option value="">{placeholder}</option>
         {options.map((opt) => (

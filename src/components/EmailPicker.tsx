@@ -7,10 +7,23 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { AUTHORIZED_EMAILS, type AuthorizedEmail } from '../lib/accessRules'
+import {
+  AUTHORIZED_EMAILS,
+  distinctUnits,
+  recordsForEmail,
+  selectionForEmail,
+  type AuthorizedEmail,
+  type EmailSelection,
+} from '../lib/accessRules'
 import { statusLabel, type Lang } from '../i18n/form'
 
 const RESULT_LIMIT = 8
+
+type PickerOption = {
+  key: string
+  email: string
+  record: AuthorizedEmail | null
+}
 
 interface EmailPickerProps {
   label: string
@@ -25,8 +38,9 @@ interface EmailPickerProps {
   moreText: string
   unitLabel: string
   ambiguousText: string
+  severalText: string
   icon?: ReactNode
-  onChange: (record: AuthorizedEmail | null) => void
+  onChange: (selection: EmailSelection | null) => void
 }
 
 export function EmailPicker({
@@ -42,6 +56,7 @@ export function EmailPicker({
   moreText,
   unitLabel,
   ambiguousText,
+  severalText,
   icon,
   onChange,
 }: EmailPickerProps) {
@@ -59,7 +74,7 @@ export function EmailPicker({
 
   const needle = query.trim().toLowerCase()
   const { matches, hidden } = useMemo(() => {
-    if (needle.length < 2) return { matches: [] as AuthorizedEmail[], hidden: 0 }
+    if (needle.length < 2) return { matches: [] as PickerOption[], hidden: 0 }
     const ranked = AUTHORIZED_EMAILS.filter(
       (record) =>
         record.email.includes(needle) ||
@@ -70,18 +85,50 @@ export function EmailPicker({
         record.email.startsWith(needle) ? 0 : record.email.includes(needle) ? 1 : 2
       return score(a) - score(b) || a.email.localeCompare(b.email) || a.unit.localeCompare(b.unit)
     })
-    return { matches: ranked.slice(0, RESULT_LIMIT), hidden: Math.max(0, ranked.length - RESULT_LIMIT) }
+    const options: PickerOption[] = []
+    const grouped = new Set<string>()
+    for (const record of ranked) {
+      if (distinctUnits(record.email).length > 1) {
+        if (grouped.has(record.email)) continue
+        grouped.add(record.email)
+        options.push({ key: record.email, email: record.email, record: null })
+      } else {
+        options.push({
+          key: `${record.email}|${record.unit}|${record.status}`,
+          email: record.email,
+          record,
+        })
+      }
+    }
+    return {
+      matches: options.slice(0, RESULT_LIMIT),
+      hidden: Math.max(0, options.length - RESULT_LIMIT),
+    }
   }, [needle])
 
   useEffect(() => {
     setActive(0)
   }, [needle])
 
-  function choose(record: AuthorizedEmail) {
-    choosingRef.current = true
+  function applyEmail(email: string, preferred?: AuthorizedEmail | null) {
+    const selection = selectionForEmail(email, preferred)
+    if (selection === 'ambiguous') {
+      setAmbiguous(true)
+      onChange(null)
+      return
+    }
     setAmbiguous(false)
-    onChange(record)
-    setQuery(record.email)
+    if (!selection) {
+      onChange(null)
+      return
+    }
+    onChange(selection)
+    setQuery(selection.email)
+  }
+
+  function choose(option: PickerOption) {
+    choosingRef.current = true
+    applyEmail(option.email, option.record)
     setOpen(false)
   }
 
@@ -90,15 +137,9 @@ export function EmailPicker({
       setOpen(false)
       return
     }
-    const exact = AUTHORIZED_EMAILS.filter((record) => record.email === needle)
-    if (exact.length === 1) {
-      setAmbiguous(false)
-      onChange(exact[0])
-      setQuery(exact[0].email)
-    } else if (exact.length > 1) {
-      setAmbiguous(true)
-      onChange(null)
-    } else if (needle !== value) {
+    const exact = recordsForEmail(needle)
+    if (exact.length > 0) applyEmail(exact[0].email)
+    else if (needle !== value) {
       setAmbiguous(false)
       onChange(null)
     }
@@ -172,20 +213,22 @@ export function EmailPicker({
             {needle.length >= 2 && matches.length === 0 && (
               <p className="email-menu-note">{noMatchText}</p>
             )}
-            {matches.map((record, index) => (
+            {matches.map((option, index) => (
               <div
-                key={`${record.email}|${record.unit}|${record.status}`}
+                key={option.key}
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={index === active}
                 className={`email-option${index === active ? ' active' : ''}`}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActive(index)}
-                onClick={() => choose(record)}
+                onClick={() => choose(option)}
               >
-                <strong>{record.email}</strong>
+                <strong>{option.email}</strong>
                 <small>
-                  {unitLabel} {record.unit} · {statusLabel(record.status, lang)}
+                  {option.record
+                    ? `${unitLabel} ${option.record.unit} · ${statusLabel(option.record.status, lang)}`
+                    : severalText}
                 </small>
               </div>
             ))}

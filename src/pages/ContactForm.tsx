@@ -28,11 +28,15 @@ import {
 } from '../i18n/form'
 import {
   addIsoDays,
+  distinctUnits,
   inclusiveDays,
   isAllowedEmail,
   isAuthorizedAssignment,
   MAX_WORK_DAYS,
-  type AuthorizedEmail,
+  recordsForEmail,
+  sharedStatus,
+  statusForUnit,
+  type EmailSelection,
 } from '../lib/accessRules'
 
 const INITIAL = {
@@ -69,12 +73,28 @@ export function ContactForm() {
     setErrors({})
   }
 
-  function applyRecord(record: AuthorizedEmail | null) {
+  const emailRecords = useMemo(() => recordsForEmail(form.email), [form.email])
+  const mustChooseDepartment = distinctUnits(form.email).length > 1
+  const departmentOptions = useMemo(() => {
+    const mixed = sharedStatus(emailRecords) == null
+    return distinctUnits(form.email)
+      .slice()
+      .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+      .map((unit) => {
+        const status = statusForUnit(form.email, unit)
+        return {
+          value: unit,
+          label: mixed && status ? `${unit} · ${statusLabel(status, lang)}` : unit,
+        }
+      })
+  }, [emailRecords, form.email, lang])
+
+  function applySelection(selection: EmailSelection | null) {
     setForm((prev) => ({
       ...prev,
-      email: record?.email ?? '',
-      departamento: record?.unit ?? '',
-      autorizado: record?.status ?? '',
+      email: selection?.email ?? '',
+      departamento: selection?.unit ?? '',
+      autorizado: selection?.status ?? '',
     }))
     setErrors((prev) => ({
       ...prev,
@@ -82,6 +102,17 @@ export function ContactForm() {
       departamento: undefined,
       autorizado: undefined,
     }))
+    setSuccess(false)
+    setSubmitError('')
+  }
+
+  function chooseDepartment(unit: string) {
+    setForm((prev) => {
+      const records = recordsForEmail(prev.email)
+      const status = unit ? (statusForUnit(prev.email, unit) ?? '') : (sharedStatus(records) ?? '')
+      return { ...prev, departamento: unit, autorizado: status }
+    })
+    setErrors((prev) => ({ ...prev, departamento: undefined, autorizado: undefined }))
     setSuccess(false)
     setSubmitError('')
   }
@@ -102,11 +133,21 @@ export function ContactForm() {
 
   function validate(): FormErrors {
     const next: FormErrors = {}
-    if (!form.departamento.trim()) next.departamento = t.errDepartamento
+    const severalUnits = distinctUnits(form.email).length > 1
+    if (!form.departamento.trim()) {
+      next.departamento = severalUnits ? t.errDepartamentoChoose : t.errDepartamento
+    }
     if (!form.empresa.trim()) next.empresa = t.errEmpresa
-    if (!form.autorizado) next.autorizado = t.errAutorizado
+    if (!form.autorizado) {
+      next.autorizado =
+        severalUnits && !form.departamento.trim() ? t.errAutorizadoChoose : t.errAutorizado
+    }
     if (!isAllowedEmail(form.email)) next.email = t.errEmailUnauthorized
-    else if (!isAuthorizedAssignment(form.email, form.departamento, form.autorizado)) {
+    else if (
+      form.departamento.trim() &&
+      form.autorizado &&
+      !isAuthorizedAssignment(form.email, form.departamento, form.autorizado)
+    ) {
       next.email = t.errEmailUnit
     }
     if (!form.fechaInicio) next.fechaInicio = t.errFechaInicio
@@ -231,32 +272,51 @@ export function ContactForm() {
                   noMatchText={t.emailNoMatch}
                   moreText={t.emailMore}
                   ambiguousText={t.emailAmbiguous}
+                  severalText={t.emailSeveral}
                   unitLabel={t.emailUnit}
                   value={form.email}
-                  onChange={applyRecord}
+                  onChange={applySelection}
                   error={errors.email}
                 />
               </div>
 
-              <InputField
-                label={t.departamento}
-                required
-                readOnly
-                icon={<IconBuilding />}
-                placeholder={t.departamentoPh}
-                value={form.departamento}
-                hint={t.lockedHint}
-                error={errors.departamento}
-              />
+              {mustChooseDepartment ? (
+                <SelectField
+                  label={t.departamento}
+                  required
+                  icon={<IconBuilding />}
+                  placeholder={t.departamentoChoosePh}
+                  hint={t.departamentoChooseHint}
+                  options={departmentOptions}
+                  value={form.departamento}
+                  onChange={(e) => chooseDepartment(e.target.value)}
+                  error={errors.departamento}
+                />
+              ) : (
+                <InputField
+                  label={t.departamento}
+                  required
+                  readOnly
+                  icon={<IconBuilding />}
+                  placeholder={t.departamentoPh}
+                  value={form.departamento}
+                  hint={t.lockedHint}
+                  error={errors.departamento}
+                />
+              )}
 
               <InputField
                 label={t.autorizado}
                 required
                 readOnly
                 icon={<IconUser />}
-                placeholder={t.autorizadoPh}
+                placeholder={
+                  mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.autorizadoPh
+                }
                 value={form.autorizado ? statusLabel(form.autorizado, lang) : ''}
-                hint={t.lockedHint}
+                hint={
+                  mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.lockedHint
+                }
                 error={errors.autorizado}
               />
 
