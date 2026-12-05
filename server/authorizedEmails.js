@@ -143,3 +143,88 @@ export async function removeAuthorizedEmail(id) {
   await writeAll(next)
   return true
 }
+
+/**
+ * Reemplaza todas las unidades de un correo (alta, edición y bajas en un solo paso).
+ * `previousEmail` sirve cuando se cambia el correo de un registro existente.
+ */
+export async function syncAuthorizedEmailAccount(payload) {
+  const email = String(payload?.email || '')
+    .trim()
+    .toLowerCase()
+  const previousEmail = String(payload?.previousEmail || email)
+    .trim()
+    .toLowerCase()
+  const rawAssignments = Array.isArray(payload?.assignments) ? payload.assignments : []
+
+  if (!EMAIL_RE.test(email)) {
+    const err = new Error('Correo no válido')
+    err.status = 400
+    throw err
+  }
+  if (rawAssignments.length === 0) {
+    const err = new Error('Agrega al menos una unidad')
+    err.status = 400
+    throw err
+  }
+
+  const assignments = rawAssignments.map((item) =>
+    validateRecord({
+      id: item?.id,
+      email,
+      unit: item?.unit,
+      status: item?.status,
+    }),
+  )
+
+  const seen = new Set()
+  for (const item of assignments) {
+    const key = `${item.unit}|${item.status}`
+    if (seen.has(key)) {
+      const err = new Error('Hay unidades duplicadas con el mismo estatus')
+      err.status = 409
+      throw err
+    }
+    seen.add(key)
+  }
+
+  const all = await readAll()
+  const keepIds = new Set(assignments.map((item) => item.id).filter(Boolean))
+  const withoutAccount = all.filter((item) => {
+    if (item.email === previousEmail || item.email === email) {
+      return keepIds.has(item.id)
+    }
+    return true
+  })
+
+  for (const item of assignments) {
+    assertUnique(withoutAccount, item, item.id)
+  }
+
+  const byId = new Map(withoutAccount.map((item) => [item.id, item]))
+  for (const item of assignments) {
+    byId.set(item.id, item)
+  }
+
+  const next = [...byId.values()].sort(
+    (a, b) => a.email.localeCompare(b.email) || a.unit.localeCompare(b.unit),
+  )
+  await writeAll(next)
+  return next.filter((item) => item.email === email)
+}
+
+export async function removeAuthorizedEmailAccount(email) {
+  const needle = String(email || '')
+    .trim()
+    .toLowerCase()
+  if (!needle) {
+    const err = new Error('Correo no válido')
+    err.status = 400
+    throw err
+  }
+  const all = await readAll()
+  const next = all.filter((item) => item.email !== needle)
+  if (next.length === all.length) return false
+  await writeAll(next)
+  return true
+}

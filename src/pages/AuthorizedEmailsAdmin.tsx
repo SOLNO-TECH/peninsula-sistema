@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Pagination, paginate } from '../components/Pagination'
 import {
-  createAuthorizedEmail,
-  deleteAuthorizedEmail,
+  deleteAuthorizedEmailAccount,
   listManagedAuthorizedEmails,
-  updateAuthorizedEmail,
+  syncAuthorizedEmailAccount,
   type ManagedAuthorizedEmail,
 } from '../services/authorizedEmails'
+
+const PAGE_SIZE = 10
 
 const STATUS_OPTIONS = [
   'Propietario',
@@ -19,35 +21,99 @@ const STATUS_OPTIONS = [
   'Otro',
 ] as const
 
-type Draft = {
-  email: string
-  status: string
+type AssignmentDraft = {
+  key: string
+  id?: string
   unit: string
+  status: string
 }
 
-const EMPTY: Draft = { email: '', status: 'Propietario', unit: '' }
+type Draft = {
+  email: string
+  previousEmail: string | null
+  assignments: AssignmentDraft[]
+}
+
+type EmailGroup = {
+  email: string
+  items: ManagedAuthorizedEmail[]
+}
+
+function newAssignment(partial?: Partial<AssignmentDraft>): AssignmentDraft {
+  return {
+    key: partial?.key || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: partial?.id,
+    unit: partial?.unit || '',
+    status: partial?.status || 'Propietario',
+  }
+}
+
+const EMPTY: Draft = {
+  email: '',
+  previousEmail: null,
+  assignments: [newAssignment()],
+}
+
+function groupByEmail(items: ManagedAuthorizedEmail[]): EmailGroup[] {
+  const map = new Map<string, ManagedAuthorizedEmail[]>()
+  for (const item of items) {
+    const list = map.get(item.email)
+    if (list) list.push(item)
+    else map.set(item.email, [item])
+  }
+  return [...map.entries()]
+    .map(([email, rows]) => ({
+      email,
+      items: rows
+        .slice()
+        .sort(
+          (a, b) =>
+            a.unit.localeCompare(b.unit, 'es', { numeric: true }) ||
+            a.status.localeCompare(b.status, 'es'),
+        ),
+    }))
+    .sort((a, b) => a.email.localeCompare(b.email))
+}
 
 export function AuthorizedEmailsAdmin() {
   const [items, setItems] = useState<ManagedAuthorizedEmail[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<ManagedAuthorizedEmail | null>(null)
+  const [page, setPage] = useState(1)
+  const [editingEmail, setEditingEmail] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
+  const groups = useMemo(() => groupByEmail(items), [items])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      (item) =>
-        item.email.includes(q) ||
-        item.unit.toLowerCase().includes(q) ||
-        item.status.toLowerCase().includes(q),
+    if (!q) return groups
+    return groups.filter(
+      (group) =>
+        group.email.includes(q) ||
+        group.items.some(
+          (item) =>
+            item.unit.toLowerCase().includes(q) || item.status.toLowerCase().includes(q),
+        ),
     )
-  }, [items, query])
+  }, [groups, query])
+
+  const { page: safePage, slice } = useMemo(
+    () => paginate(filtered, page, PAGE_SIZE),
+    [filtered, page],
+  )
+
+  useEffect(() => {
+    setPage(1)
+  }, [query])
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage)
+  }, [page, safePage])
 
   async function refresh() {
     setLoadError('')
@@ -66,22 +132,32 @@ export function AuthorizedEmailsAdmin() {
   }, [])
 
   function openCreate() {
-    setEditing(null)
+    setEditingEmail(null)
     setCreating(true)
-    setDraft(EMPTY)
+    setDraft({
+      email: '',
+      previousEmail: null,
+      assignments: [newAssignment()],
+    })
     setFormError('')
   }
 
-  function openEdit(item: ManagedAuthorizedEmail) {
+  function openEdit(group: EmailGroup) {
     setCreating(false)
-    setEditing(item)
-    setDraft({ email: item.email, status: item.status, unit: item.unit })
+    setEditingEmail(group.email)
+    setDraft({
+      email: group.email,
+      previousEmail: group.email,
+      assignments: group.items.map((item) =>
+        newAssignment({ id: item.id, unit: item.unit, status: item.status }),
+      ),
+    })
     setFormError('')
   }
 
   function closeForm() {
     setCreating(false)
-    setEditing(null)
+    setEditingEmail(null)
     setDraft(EMPTY)
     setFormError('')
   }
@@ -91,11 +167,25 @@ export function AuthorizedEmailsAdmin() {
     setSaving(true)
     setFormError('')
     try {
-      if (editing) {
-        await updateAuthorizedEmail(editing.id, draft)
-      } else {
-        await createAuthorizedEmail(draft)
+      const assignments = draft.assignments
+        .map((item) => ({
+          id: item.id,
+          unit: item.unit.trim(),
+          status: item.status.trim(),
+        }))
+        .filter((item) => item.unit && item.status)
+
+      if (assignments.length === 0) {
+        setFormError('Agrega al menos una unidad')
+        setSaving(false)
+        return
       }
+
+      await syncAuthorizedEmailAccount({
+        email: draft.email.trim(),
+        previousEmail: draft.previousEmail || undefined,
+        assignments,
+      })
       closeForm()
       await refresh()
     } catch (err) {
@@ -105,18 +195,19 @@ export function AuthorizedEmailsAdmin() {
     }
   }
 
-  async function handleDelete(item: ManagedAuthorizedEmail) {
-    if (!confirm(`¿Eliminar ${item.email} · ${item.unit}?`)) return
+  async function handleDelete(group: EmailGroup) {
+    const units = group.items.map((item) => item.unit).join(', ')
+    if (!confirm(`¿Eliminar ${group.email} y sus unidades (${units})?`)) return
     try {
-      await deleteAuthorizedEmail(item.id)
-      if (editing?.id === item.id) closeForm()
+      await deleteAuthorizedEmailAccount(group.email)
+      if (editingEmail === group.email) closeForm()
       await refresh()
     } catch (err) {
       alert(err instanceof Error ? err.message : 'No se pudo eliminar')
     }
   }
 
-  const showForm = creating || !!editing
+  const showForm = creating || !!editingEmail
 
   return (
     <section className="ae">
@@ -148,11 +239,10 @@ export function AuthorizedEmailsAdmin() {
       )}
 
       <div className="ae-workspace">
-        <div className="ad-list-panel">
+        <div className="ad-list-panel ae-list-panel">
           <div className="ae-list-head desktop-only">
             <span>Correo</span>
-            <span>Unidad</span>
-            <span>Estatus</span>
+            <span>Unidades</span>
             <span />
           </div>
 
@@ -166,48 +256,70 @@ export function AuthorizedEmailsAdmin() {
               <span>Prueba otra búsqueda o agrega un registro nuevo.</span>
             </div>
           ) : (
-            <div className="ad-list">
-              {filtered.map((item) => (
-                <div
-                  key={item.id}
-                  className={`ae-row${editing?.id === item.id ? ' selected' : ''}`}
-                >
-                  <div className="ae-row-main">
-                    <strong className="ae-row-email">{item.email}</strong>
-                    <span className="ae-row-meta">
-                      {item.unit} · {item.status}
-                    </span>
+            <>
+              <div className="ad-list ae-list">
+                {slice.map((group) => (
+                  <div
+                    key={group.email}
+                    className={`ae-row ae-row-group${editingEmail === group.email ? ' selected' : ''}`}
+                  >
+                    <div className="ae-row-main">
+                      <strong className="ae-row-email">{group.email}</strong>
+                      <div className="ae-chips">
+                        {group.items.map((item) => (
+                          <span key={item.id} className="ae-chip">
+                            {item.unit}
+                            <em>{item.status}</em>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="ae-row-units desktop-only">
+                      <div className="ae-chips">
+                        {group.items.map((item) => (
+                          <span key={item.id} className="ae-chip">
+                            {item.unit}
+                            <em>{item.status}</em>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="ae-row-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Editar"
+                        onClick={() => openEdit(group)}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Eliminar"
+                        onClick={() => void handleDelete(group)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
-                  <span className="ae-row-unit desktop-only">{item.unit}</span>
-                  <span className="ae-row-status desktop-only">{item.status}</span>
-                  <div className="ae-row-actions">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label="Editar"
-                      onClick={() => openEdit(item)}
-                    >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label="Eliminar"
-                      onClick={() => void handleDelete(item)}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              <Pagination
+                page={safePage}
+                pageSize={PAGE_SIZE}
+                total={filtered.length}
+                onChange={setPage}
+                label="correos"
+              />
+            </>
           )}
         </div>
 
         <aside className={`ad-detail desktop-panel${showForm ? '' : ' ae-detail-empty'}`}>
           {showForm ? (
             <EmailForm
-              title={editing ? 'Editar registro' : 'Nuevo registro'}
+              title={editingEmail ? 'Editar correo' : 'Nuevo correo'}
               draft={draft}
               error={formError}
               saving={saving}
@@ -218,7 +330,7 @@ export function AuthorizedEmailsAdmin() {
           ) : (
             <div className="ad-empty compact">
               <p>Selecciona un correo</p>
-              <span>O pulsa Nuevo para agregar uno.</span>
+              <span>O pulsa Nuevo para agregar uno con una o varias unidades.</span>
             </div>
           )}
         </aside>
@@ -235,14 +347,14 @@ export function AuthorizedEmailsAdmin() {
           <div className="sheet-panel animate-sheet">
             <div className="sheet-handle" aria-hidden="true" />
             <div className="sheet-toolbar">
-              <h3>{editing ? 'Editar' : 'Nuevo'}</h3>
+              <h3>{editingEmail ? 'Editar' : 'Nuevo'}</h3>
               <button type="button" className="icon-btn" aria-label="Cerrar" onClick={closeForm}>
                 <X size={20} />
               </button>
             </div>
             <div className="sheet-body">
               <EmailForm
-                title={editing ? 'Editar registro' : 'Nuevo registro'}
+                title={editingEmail ? 'Editar correo' : 'Nuevo correo'}
                 draft={draft}
                 error={formError}
                 saving={saving}
@@ -278,6 +390,30 @@ function EmailForm({
   onClose: () => void
   onSave: (event: FormEvent) => void
 }) {
+  function updateAssignment(key: string, patch: Partial<AssignmentDraft>) {
+    onChange({
+      ...draft,
+      assignments: draft.assignments.map((item) =>
+        item.key === key ? { ...item, ...patch } : item,
+      ),
+    })
+  }
+
+  function removeAssignment(key: string) {
+    if (draft.assignments.length <= 1) return
+    onChange({
+      ...draft,
+      assignments: draft.assignments.filter((item) => item.key !== key),
+    })
+  }
+
+  function addAssignment() {
+    onChange({
+      ...draft,
+      assignments: [...draft.assignments, newAssignment()],
+    })
+  }
+
   return (
     <form className="ae-form" onSubmit={onSave}>
       {!compact && (
@@ -304,33 +440,55 @@ function EmailForm({
         />
       </label>
 
-      <label className="ae-field">
-        <span>Unidad / Departamento</span>
-        <input
-          type="text"
-          required
-          value={draft.unit}
-          onChange={(e) => onChange({ ...draft, unit: e.target.value })}
-          placeholder="1DF1"
-        />
-      </label>
+      <div className="ae-assignments">
+        <div className="ae-assignments-head">
+          <span>Unidades</span>
+          <button type="button" className="ae-link-btn" onClick={addAssignment}>
+            <Plus size={14} />
+            Agregar unidad
+          </button>
+        </div>
 
-      <label className="ae-field">
-        <span>Estatus</span>
-        <select
-          required
-          value={draft.status}
-          onChange={(e) => onChange({ ...draft, status: e.target.value })}
-        >
-          {STATUS_OPTIONS.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-          {!STATUS_OPTIONS.includes(draft.status as (typeof STATUS_OPTIONS)[number]) &&
-            draft.status && <option value={draft.status}>{draft.status}</option>}
-        </select>
-      </label>
+        {draft.assignments.map((item, index) => (
+          <div key={item.key} className="ae-assignment">
+            <label className="ae-field">
+              <span>Unidad {index + 1}</span>
+              <input
+                type="text"
+                required
+                value={item.unit}
+                onChange={(e) => updateAssignment(item.key, { unit: e.target.value })}
+                placeholder="1DF1"
+              />
+            </label>
+            <label className="ae-field">
+              <span>Estatus</span>
+              <select
+                required
+                value={item.status}
+                onChange={(e) => updateAssignment(item.key, { status: e.target.value })}
+              >
+                {STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+                {!STATUS_OPTIONS.includes(item.status as (typeof STATUS_OPTIONS)[number]) &&
+                  item.status && <option value={item.status}>{item.status}</option>}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="icon-btn ae-assignment-remove"
+              aria-label="Quitar unidad"
+              disabled={draft.assignments.length <= 1}
+              onClick={() => removeAssignment(item.key)}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+      </div>
 
       {error && (
         <div className="alert alert-error" role="alert">

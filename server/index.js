@@ -7,6 +7,8 @@ import {
   initAuthorizedEmails,
   listAuthorizedEmails,
   removeAuthorizedEmail,
+  removeAuthorizedEmailAccount,
+  syncAuthorizedEmailAccount,
   updateAuthorizedEmail,
 } from './authorizedEmails.js'
 import {
@@ -74,6 +76,30 @@ app.post('/api/authorized-emails', requireAdmin, async (req, res) => {
   } catch (err) {
     const status = err.status || 500
     res.status(status).json({ error: err.message || 'Error al guardar' })
+  }
+})
+
+app.put('/api/authorized-emails/account', requireAdmin, async (req, res) => {
+  try {
+    const items = await syncAuthorizedEmailAccount(req.body || {})
+    res.json(items)
+  } catch (err) {
+    const status = err.status || 500
+    res.status(status).json({ error: err.message || 'Error al guardar' })
+  }
+})
+
+app.delete('/api/authorized-emails/account/:email', requireAdmin, async (req, res) => {
+  try {
+    const ok = await removeAuthorizedEmailAccount(decodeURIComponent(req.params.email))
+    if (!ok) {
+      res.status(404).json({ error: 'No encontrado' })
+      return
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    const status = err.status || 500
+    res.status(status).json({ error: err.message || 'Error al eliminar' })
   }
 })
 

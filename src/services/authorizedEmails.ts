@@ -89,3 +89,30 @@ export async function deleteAuthorizedEmail(id: string): Promise<void> {
   assertSession(res)
   if (!res.ok) throw new Error(await parseError(res))
 }
+
+export async function syncAuthorizedEmailAccount(payload: {
+  email: string
+  previousEmail?: string
+  assignments: { id?: string; unit: string; status: string }[]
+}): Promise<ManagedAuthorizedEmail[]> {
+  const res = await fetch('/api/authorized-emails/account', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+  })
+  assertSession(res)
+  if (!res.ok) throw new Error(await parseError(res))
+  return (await res.json()) as ManagedAuthorizedEmail[]
+}
+
+export async function deleteAuthorizedEmailAccount(email: string): Promise<void> {
+  const res = await fetch(`/api/authorized-emails/account/${encodeURIComponent(email)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+  assertSession(res)
+  if (!res.ok) throw new Error(await parseError(res))
+}

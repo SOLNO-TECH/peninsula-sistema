@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { PoweredBy } from '../components/PoweredBy'
+import { Pagination, paginate } from '../components/Pagination'
 import {
   deleteSubmission,
   getSubmissionStats,
@@ -23,6 +24,8 @@ import {
 } from '../services/submissions'
 import type { AccessSubmission, SubmissionStatus } from '../types'
 import { AuthorizedEmailsAdmin } from './AuthorizedEmailsAdmin'
+
+const SUBMISSIONS_PAGE_SIZE = 10
 
 const STATUS_LABEL: Record<SubmissionStatus, string> = {
   pendiente: 'Pendiente',
@@ -175,6 +178,7 @@ export function AdminDashboard() {
   const [loadError, setLoadError] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'todos' | SubmissionStatus>('todos')
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<AccessSubmission | null>(null)
 
   const stats = useMemo(() => getSubmissionStats(items), [items])
@@ -192,6 +196,19 @@ export function AdminDashboard() {
       )
     })
   }, [items, query, statusFilter])
+
+  const { page: safePage, slice: pageItems } = useMemo(
+    () => paginate(filtered, page, SUBMISSIONS_PAGE_SIZE),
+    [filtered, page],
+  )
+
+  useEffect(() => {
+    setPage(1)
+  }, [query, statusFilter])
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage)
+  }, [page, safePage])
 
   async function refresh() {
     setLoadError('')
@@ -380,35 +397,44 @@ export function AdminDashboard() {
                     <span>Cuando envíen el formulario, aparecerán aquí.</span>
                   </div>
                 ) : (
-                  <div className="ad-list">
-                    {filtered.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`ad-row${selected?.id === item.id ? ' selected' : ''}`}
-                        onClick={() => setSelected(item)}
-                      >
-                        <span className="ad-row-depto">{item.departamento}</span>
-                        <span className="ad-row-empresa">{item.empresa}</span>
-                        <span className="ad-row-tipo desktop-only">
-                          {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso}
-                        </span>
-                        <span className="ad-row-fechas desktop-only">
-                          {formatDate(item.fechaInicio)} – {formatDate(item.fechaFin)}
-                        </span>
-                        <span className={`ad-badge ad-badge-${item.status}`}>
-                          {STATUS_LABEL[item.status]}
-                        </span>
-                        <span className="ad-row-go mobile-only">
-                          <ChevronRight size={16} />
-                        </span>
-                        <span className="ad-row-mobile-meta mobile-only">
-                          {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso} ·{' '}
-                          {formatDate(item.fechaInicio)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div className="ad-list">
+                      {pageItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`ad-row${selected?.id === item.id ? ' selected' : ''}`}
+                          onClick={() => setSelected(item)}
+                        >
+                          <span className="ad-row-depto">{item.departamento}</span>
+                          <span className="ad-row-empresa">{item.empresa}</span>
+                          <span className="ad-row-tipo desktop-only">
+                            {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso}
+                          </span>
+                          <span className="ad-row-fechas desktop-only">
+                            {formatDate(item.fechaInicio)} – {formatDate(item.fechaFin)}
+                          </span>
+                          <span className={`ad-badge ad-badge-${item.status}`}>
+                            {STATUS_LABEL[item.status]}
+                          </span>
+                          <span className="ad-row-go mobile-only">
+                            <ChevronRight size={16} />
+                          </span>
+                          <span className="ad-row-mobile-meta mobile-only">
+                            {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso} ·{' '}
+                            {formatDate(item.fechaInicio)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <Pagination
+                      page={safePage}
+                      pageSize={SUBMISSIONS_PAGE_SIZE}
+                      total={filtered.length}
+                      onChange={setPage}
+                      label="solicitudes"
+                    />
+                  </>
                 )}
               </div>
 
