@@ -34,11 +34,9 @@ import {
   isAllowedEmail,
   isAuthorizedAssignment,
   MAX_WORK_DAYS,
-  getAuthorizedEmails,
   recordsForEmail,
   sharedStatus,
   statusForUnit,
-  type AuthorizedEmail,
   type EmailSelection,
 } from '../lib/accessRules'
 
@@ -65,13 +63,13 @@ export function ContactForm() {
   const [success, setSuccess] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [directory, setDirectory] = useState<AuthorizedEmail[]>(() => getAuthorizedEmails())
+  const [, setDirectoryReady] = useState(0)
 
   useEffect(() => {
     let alive = true
     void loadAuthorizedEmails()
-      .then((items) => {
-        if (alive) setDirectory(items)
+      .then(() => {
+        if (alive) setDirectoryReady((n) => n + 1)
       })
       .catch(() => {
         /* se queda la semilla empaquetada */
@@ -93,6 +91,14 @@ export function ContactForm() {
 
   const emailRecords = useMemo(() => recordsForEmail(form.email), [form.email])
   const mustChooseDepartment = distinctUnits(form.email).length > 1
+  const statusOptions = useMemo(() => {
+    const statuses = new Set<string>()
+    for (const record of emailRecords) {
+      if (!form.departamento || record.unit === form.departamento) statuses.add(record.status)
+    }
+    return [...statuses].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [emailRecords, form.departamento])
+  const mustChooseStatus = Boolean(form.email && form.departamento && statusOptions.length > 1)
   const departmentOptions = useMemo(() => {
     const mixed = sharedStatus(emailRecords) == null
     return distinctUnits(form.email)
@@ -151,20 +157,36 @@ export function ContactForm() {
 
   function validate(): FormErrors {
     const next: FormErrors = {}
-    const severalUnits = distinctUnits(form.email).length > 1
+    const email = form.email.trim()
+    const severalUnits = distinctUnits(email).length > 1
+    const severalStatuses =
+      Boolean(email && form.departamento) &&
+      new Set(
+        recordsForEmail(email)
+          .filter((record) => record.unit === form.departamento)
+          .map((record) => record.status),
+      ).size > 1
+
+    if (!email) next.email = t.errEmail
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = t.errEmailInvalid
+    else if (!isAllowedEmail(email)) next.email = t.errEmailUnauthorized
+
     if (!form.departamento.trim()) {
       next.departamento = severalUnits ? t.errDepartamentoChoose : t.errDepartamento
     }
     if (!form.empresa.trim()) next.empresa = t.errEmpresa
     if (!form.autorizado) {
-      next.autorizado =
-        severalUnits && !form.departamento.trim() ? t.errAutorizadoChoose : t.errAutorizado
+      next.autorizado = severalStatuses
+        ? t.errAutorizadoStatus
+        : severalUnits && !form.departamento.trim()
+          ? t.errAutorizadoChoose
+          : t.errAutorizado
     }
-    if (!isAllowedEmail(form.email)) next.email = t.errEmailUnauthorized
-    else if (
+    if (
+      !next.email &&
       form.departamento.trim() &&
       form.autorizado &&
-      !isAuthorizedAssignment(form.email, form.departamento, form.autorizado)
+      !isAuthorizedAssignment(email, form.departamento, form.autorizado)
     ) {
       next.email = t.errEmailUnit
     }
@@ -283,16 +305,10 @@ export function ContactForm() {
                   label={t.email}
                   required
                   icon={<IconMail />}
-                  lang={lang}
                   placeholder={t.emailPh}
                   hint={t.emailHint}
-                  emptyText={t.emailEmpty}
-                  noMatchText={t.emailNoMatch}
-                  moreText={t.emailMore}
-                  ambiguousText={t.emailAmbiguous}
-                  severalText={t.emailSeveral}
-                  unitLabel={t.emailUnit}
-                  emails={directory}
+                  invalidText={t.errEmailInvalid}
+                  unauthorizedText={t.errEmailUnauthorized}
                   value={form.email}
                   onChange={applySelection}
                   error={errors.email}
@@ -324,20 +340,37 @@ export function ContactForm() {
                 />
               )}
 
-              <InputField
-                label={t.autorizado}
-                required
-                readOnly
-                icon={<IconUser />}
-                placeholder={
-                  mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.autorizadoPh
-                }
-                value={form.autorizado ? statusLabel(form.autorizado, lang) : ''}
-                hint={
-                  mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.lockedHint
-                }
-                error={errors.autorizado}
-              />
+              {mustChooseStatus ? (
+                <SelectField
+                  label={t.autorizado}
+                  required
+                  icon={<IconUser />}
+                  placeholder={t.autorizadoStatusPh}
+                  hint={t.autorizadoStatusHint}
+                  options={statusOptions.map((status) => ({
+                    value: status,
+                    label: statusLabel(status, lang),
+                  }))}
+                  value={form.autorizado}
+                  onChange={(e) => setField('autorizado', e.target.value)}
+                  error={errors.autorizado}
+                />
+              ) : (
+                <InputField
+                  label={t.autorizado}
+                  required
+                  readOnly
+                  icon={<IconUser />}
+                  placeholder={
+                    mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.autorizadoPh
+                  }
+                  value={form.autorizado ? statusLabel(form.autorizado, lang) : ''}
+                  hint={
+                    mustChooseDepartment && !form.autorizado ? t.autorizadoChoosePh : t.lockedHint
+                  }
+                  error={errors.autorizado}
+                />
+              )}
 
               <InputField
                 label={t.empresa}

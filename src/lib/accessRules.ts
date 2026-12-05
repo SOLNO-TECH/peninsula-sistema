@@ -85,12 +85,12 @@ export function statusForUnit(email: string, unit: string) {
 /**
  * Un solo departamento se llena solo.
  * Con más de uno, la unidad queda vacía para que la persona la elija.
- * `ambiguous` es un departamento con varios estatus y sin fila elegida.
+ * Si hay una unidad con varios estatus, deja el estatus vacío para elegirlo.
  */
 export function selectionForEmail(
   email: string,
   preferred?: Pick<AuthorizedEmail, 'unit' | 'status'> | null,
-): EmailSelection | 'ambiguous' | null {
+): EmailSelection | null {
   const records = recordsForEmail(email)
   if (records.length === 0) return null
   if (distinctUnits(email).length > 1) {
@@ -117,7 +117,11 @@ export function selectionForEmail(
       status: preferred.status,
     }
   }
-  return 'ambiguous'
+  return {
+    email: records[0].email,
+    unit: records[0].unit,
+    status: null,
+  }
 }
 
 /** La unidad y el estatus tienen que ser los de una fila de ese correo. */
