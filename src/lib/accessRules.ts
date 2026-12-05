@@ -1,29 +1,56 @@
-import records from '../../server/authorized-emails.json'
+import seed from '../../server/authorized-emails.json'
 
 export const MAX_WORK_DAYS = 15
 
 export type AuthorizedEmail = {
+  id?: string
   email: string
   status: string
   unit: string
-}
-
-export const AUTHORIZED_EMAILS: AuthorizedEmail[] = records
-
-const allowed = new Set(AUTHORIZED_EMAILS.map((record) => record.email))
-
-const byEmail = new Map<string, AuthorizedEmail[]>()
-for (const record of AUTHORIZED_EMAILS) {
-  const key = record.email.trim().toLowerCase()
-  const list = byEmail.get(key)
-  if (list) list.push(record)
-  else byEmail.set(key, [record])
 }
 
 export type EmailSelection = {
   email: string
   unit: string | null
   status: string | null
+}
+
+function normalize(record: AuthorizedEmail): AuthorizedEmail {
+  return {
+    id: record.id,
+    email: String(record.email || '')
+      .trim()
+      .toLowerCase(),
+    status: String(record.status || '').trim(),
+    unit: String(record.unit || '').trim(),
+  }
+}
+
+let authorizedEmails: AuthorizedEmail[] = (seed as AuthorizedEmail[]).map(normalize)
+let byEmail = new Map<string, AuthorizedEmail[]>()
+let allowed = new Set<string>()
+
+function rebuildIndexes() {
+  allowed = new Set(authorizedEmails.map((record) => record.email))
+  byEmail = new Map()
+  for (const record of authorizedEmails) {
+    const list = byEmail.get(record.email)
+    if (list) list.push(record)
+    else byEmail.set(record.email, [record])
+  }
+}
+
+rebuildIndexes()
+
+export function getAuthorizedEmails() {
+  return authorizedEmails.slice()
+}
+
+export function setAuthorizedEmails(records: AuthorizedEmail[]) {
+  authorizedEmails = (Array.isArray(records) ? records : [])
+    .map(normalize)
+    .filter((record) => record.email)
+  rebuildIndexes()
 }
 
 export function isAllowedEmail(email: string) {
@@ -98,7 +125,7 @@ export function isAuthorizedAssignment(email: string, unit: string, status: stri
   const needle = email.trim().toLowerCase()
   const unitValue = unit.trim()
   const statusValue = status.trim()
-  return AUTHORIZED_EMAILS.some(
+  return authorizedEmails.some(
     (record) =>
       record.email === needle && record.unit === unitValue && record.status === statusValue,
   )

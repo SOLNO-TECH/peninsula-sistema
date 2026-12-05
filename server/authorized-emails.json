@@ -1005,6 +1005,21 @@
     "unit": "9KF1"
   },
   {
+    "email": "estacionlaser@hotmail.com",
+    "status": "Propietario",
+    "unit": "10P"
+  },
+  {
+    "email": "estacionlaser@hotmail.com",
+    "status": "Administrador",
+    "unit": "3BF2"
+  },
+  {
+    "email": "estacionlaser@hotmail.com",
+    "status": "Administrador",
+    "unit": "9CF1"
+  },
+  {
     "email": "estelacisneros95@gmail.com",
     "status": "Propietario",
     "unit": "9HF1"
@@ -1825,6 +1840,11 @@
     "unit": "3PF1"
   },
   {
+    "email": "laubri1312@hotmail.com",
+    "status": "Fam. Aut.",
+    "unit": "1PHIF2"
+  },
+  {
     "email": "lauloz09@hotmail.com",
     "status": "Propietario",
     "unit": "9PF1"
@@ -2025,6 +2045,11 @@
     "unit": "9LF1"
   },
   {
+    "email": "lupitapartida23@gmail.com",
+    "status": "Propietario",
+    "unit": "2EF3"
+  },
+  {
     "email": "lux.rentals.cl@gmail.com",
     "status": "Administrador",
     "unit": "0DF1"
@@ -2033,6 +2058,11 @@
     "email": "lux.rentals.kn@gmail.com",
     "status": "Administrador",
     "unit": "1OF1"
+  },
+  {
+    "email": "lwrentasvacacionales@gmail.com",
+    "status": "Administrador",
+    "unit": "2EF3"
   },
   {
     "email": "lyfpc11@gmail.com",

@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { InputField, SelectField, TextAreaField } from '../components/FormField'
 import { EmailPicker } from '../components/EmailPicker'
+import { loadAuthorizedEmails } from '../services/authorizedEmails'
 import { addSubmission } from '../services/submissions'
 import { sendSubmissionEmail } from '../services/email'
 import {
@@ -33,9 +34,11 @@ import {
   isAllowedEmail,
   isAuthorizedAssignment,
   MAX_WORK_DAYS,
+  getAuthorizedEmails,
   recordsForEmail,
   sharedStatus,
   statusForUnit,
+  type AuthorizedEmail,
   type EmailSelection,
 } from '../lib/accessRules'
 
@@ -62,6 +65,21 @@ export function ContactForm() {
   const [success, setSuccess] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [directory, setDirectory] = useState<AuthorizedEmail[]>(() => getAuthorizedEmails())
+
+  useEffect(() => {
+    let alive = true
+    void loadAuthorizedEmails()
+      .then((items) => {
+        if (alive) setDirectory(items)
+      })
+      .catch(() => {
+        /* se queda la semilla empaquetada */
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   function switchLang(next: Lang) {
     setLang(next)
@@ -274,6 +292,7 @@ export function ContactForm() {
                   ambiguousText={t.emailAmbiguous}
                   severalText={t.emailSeveral}
                   unitLabel={t.emailUnit}
+                  emails={directory}
                   value={form.email}
                   onChange={applySelection}
                   error={errors.email}

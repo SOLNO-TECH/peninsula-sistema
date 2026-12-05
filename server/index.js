@@ -3,6 +3,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { login, logout, requireAuth, requireAdmin } from './auth.js'
 import {
+  createAuthorizedEmail,
+  initAuthorizedEmails,
+  listAuthorizedEmails,
+  removeAuthorizedEmail,
+  updateAuthorizedEmail,
+} from './authorizedEmails.js'
+import {
   createSubmission,
   listSubmissions,
   removeSubmission,
@@ -17,6 +24,8 @@ const PORT = Number(process.env.PORT || 3000)
 const app = express()
 app.disable('x-powered-by')
 app.use(express.json({ limit: '256kb' }))
+
+await initAuthorizedEmails()
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true })
@@ -36,8 +45,64 @@ app.get('/api/version', async (_req, res) => {
   res.json({
     ok: true,
     build: buildId || 'unknown',
-    features: ['i18n', 'lobby', 'reception-email', 'authorized-emails', 'max-15-days'],
+    features: [
+      'i18n',
+      'lobby',
+      'reception-email',
+      'authorized-emails',
+      'editable-authorized-emails',
+      'max-15-days',
+    ],
   })
+})
+
+app.get('/api/authorized-emails', async (_req, res) => {
+  try {
+    const items = await listAuthorizedEmails()
+    res.setHeader('Cache-Control', 'no-store')
+    res.json(items)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'No se pudieron leer los correos autorizados' })
+  }
+})
+
+app.post('/api/authorized-emails', requireAdmin, async (req, res) => {
+  try {
+    const item = await createAuthorizedEmail(req.body || {})
+    res.status(201).json(item)
+  } catch (err) {
+    const status = err.status || 500
+    res.status(status).json({ error: err.message || 'Error al guardar' })
+  }
+})
+
+app.patch('/api/authorized-emails/:id', requireAdmin, async (req, res) => {
+  try {
+    const item = await updateAuthorizedEmail(req.params.id, req.body || {})
+    if (!item) {
+      res.status(404).json({ error: 'No encontrado' })
+      return
+    }
+    res.json(item)
+  } catch (err) {
+    const status = err.status || 500
+    res.status(status).json({ error: err.message || 'Error al actualizar' })
+  }
+})
+
+app.delete('/api/authorized-emails/:id', requireAdmin, async (req, res) => {
+  try {
+    const ok = await removeAuthorizedEmail(req.params.id)
+    if (!ok) {
+      res.status(404).json({ error: 'No encontrado' })
+      return
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ error: 'Error al eliminar' })
+  }
 })
 
 app.post('/api/auth/login', (req, res) => {

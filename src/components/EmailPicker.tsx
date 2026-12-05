@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  AUTHORIZED_EMAILS,
   distinctUnits,
+  getAuthorizedEmails,
   recordsForEmail,
   selectionForEmail,
   type AuthorizedEmail,
@@ -39,6 +39,7 @@ interface EmailPickerProps {
   unitLabel: string
   ambiguousText: string
   severalText: string
+  emails?: AuthorizedEmail[]
   icon?: ReactNode
   onChange: (selection: EmailSelection | null) => void
 }
@@ -57,6 +58,7 @@ export function EmailPicker({
   unitLabel,
   ambiguousText,
   severalText,
+  emails,
   icon,
   onChange,
 }: EmailPickerProps) {
@@ -72,19 +74,22 @@ export function EmailPicker({
     setQuery(value)
   }, [value])
 
+  const directory = emails ?? getAuthorizedEmails()
   const needle = query.trim().toLowerCase()
   const { matches, hidden } = useMemo(() => {
     if (needle.length < 2) return { matches: [] as PickerOption[], hidden: 0 }
-    const ranked = AUTHORIZED_EMAILS.filter(
-      (record) =>
-        record.email.includes(needle) ||
-        record.unit.toLowerCase().includes(needle) ||
-        record.status.toLowerCase().includes(needle),
-    ).sort((a, b) => {
-      const score = (record: AuthorizedEmail) =>
-        record.email.startsWith(needle) ? 0 : record.email.includes(needle) ? 1 : 2
-      return score(a) - score(b) || a.email.localeCompare(b.email) || a.unit.localeCompare(b.unit)
-    })
+    const ranked = directory
+      .filter(
+        (record) =>
+          record.email.includes(needle) ||
+          record.unit.toLowerCase().includes(needle) ||
+          record.status.toLowerCase().includes(needle),
+      )
+      .sort((a, b) => {
+        const score = (record: AuthorizedEmail) =>
+          record.email.startsWith(needle) ? 0 : record.email.includes(needle) ? 1 : 2
+        return score(a) - score(b) || a.email.localeCompare(b.email) || a.unit.localeCompare(b.unit)
+      })
     const options: PickerOption[] = []
     const grouped = new Set<string>()
     for (const record of ranked) {
@@ -104,7 +109,7 @@ export function EmailPicker({
       matches: options.slice(0, RESULT_LIMIT),
       hidden: Math.max(0, options.length - RESULT_LIMIT),
     }
-  }, [needle])
+  }, [directory, needle])
 
   useEffect(() => {
     setActive(0)

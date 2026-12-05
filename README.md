@@ -45,8 +45,12 @@ Tras cambiar `VITE_*`, haz **Rebuild**.
 
 | Rol | Usuario | Contrasena | Permisos |
 |-----|---------|------------|----------|
-| Admin | `admin` | `peninsula2026` | Ver + aprobar/rechazar/eliminar |
+| Admin | `admin` | `peninsula2026` | Ver + aprobar/rechazar/eliminar + editar correos autorizados |
 | Lobby | `lobby` | `lobby2026` | Solo ver solicitudes |
+
+Los correos autorizados viven en el volume (`DATA_DIR/authorized-emails.json`).
+La primera vez se copian desde `server/authorized-emails.json`. Después el admin los
+edita en el panel (`/admin` → Correos).
 
 ## Correos
 

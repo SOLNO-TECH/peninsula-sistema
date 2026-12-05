@@ -166,6 +166,8 @@ const STATUS_EN: Record<string, string> = {
   Mantenimiento: 'Maintenance',
   Otro: 'Other',
   Asistente: 'Assistant',
+  RLP: 'RLP',
+  Amancay: 'Amancay',
 }
 
 export function statusLabel(status: string, lang: Lang) {

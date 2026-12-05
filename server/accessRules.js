@@ -1,36 +1,28 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+export const MAX_WORK_DAYS = 15
 
-const here = path.dirname(fileURLToPath(import.meta.url))
+let records = []
+let allowed = new Set()
 
-function loadRecords() {
-  const candidates = [
-    path.join(here, 'authorized-emails.json'),
-    path.join(here, '../src/data/authorized-emails.json'),
-  ]
-  for (const file of candidates) {
-    try {
-      const data = JSON.parse(readFileSync(file, 'utf8'))
-      if (!Array.isArray(data)) throw new Error('Lista de correos inválida')
-      return data
-    } catch (err) {
-      if (err && err.code === 'ENOENT') continue
-      throw err
-    }
+function normalize(record) {
+  return {
+    id: record?.id ? String(record.id) : undefined,
+    email: String(record?.email || '')
+      .trim()
+      .toLowerCase(),
+    status: String(record?.status || '').trim(),
+    unit: String(record?.unit || '').trim(),
   }
-  throw new Error('No se encontró la lista de correos autorizados')
 }
 
-const records = loadRecords().map((record) => ({
-  email: String(record.email || '').trim().toLowerCase(),
-  status: String(record.status || '').trim(),
-  unit: String(record.unit || '').trim(),
-}))
+/** Actualiza la lista en memoria (la usa el store editable). */
+export function syncRecords(next) {
+  records = (Array.isArray(next) ? next : []).map(normalize).filter((record) => record.email)
+  allowed = new Set(records.map((record) => record.email))
+}
 
-const allowed = new Set(records.map((record) => record.email))
-
-export const MAX_WORK_DAYS = 15
+export function getRecords() {
+  return records.slice()
+}
 
 export function isAllowedEmail(email) {
   return allowed.has(String(email || '').trim().toLowerCase())

@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   Clock3,
   LogOut,
+  Mail,
   Search,
   Trash2,
   XCircle,
   X,
   ChevronRight,
+  ClipboardList,
   ExternalLink,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -20,6 +22,7 @@ import {
   updateSubmissionStatus,
 } from '../services/submissions'
 import type { AccessSubmission, SubmissionStatus } from '../types'
+import { AuthorizedEmailsAdmin } from './AuthorizedEmailsAdmin'
 
 const STATUS_LABEL: Record<SubmissionStatus, string> = {
   pendiente: 'Pendiente',
@@ -161,9 +164,12 @@ function DetailContent({
   )
 }
 
+type AdminView = 'solicitudes' | 'correos'
+
 export function AdminDashboard() {
   const { logout, canManage, role } = useAuth()
   const navigate = useNavigate()
+  const [view, setView] = useState<AdminView>('solicitudes')
   const [items, setItems] = useState<AccessSubmission[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -257,147 +263,178 @@ export function AdminDashboard() {
       </header>
 
       <main className="ad-main">
-        <div className="ad-intro">
-          <h1>Solicitudes de ingreso</h1>
-          <p>
-            {canManage
-              ? 'Revisa y gestiona los registros del residencial.'
-              : 'Consulta las solicitudes enviadas desde el formulario.'}
-          </p>
-        </div>
-
-        <section className="ad-metrics">
-          <button
-            type="button"
-            className={`ad-metric${statusFilter === 'todos' ? ' active' : ''}`}
-            onClick={() => setStatusFilter('todos')}
-          >
-            <span>Total</span>
-            <strong>{stats.total}</strong>
-          </button>
-          <button
-            type="button"
-            className={`ad-metric pending${statusFilter === 'pendiente' ? ' active' : ''}`}
-            onClick={() => setStatusFilter('pendiente')}
-          >
-            <span>
-              <Clock3 size={13} /> Pendientes
-            </span>
-            <strong>{stats.pendiente}</strong>
-          </button>
-          <button
-            type="button"
-            className={`ad-metric ok${statusFilter === 'aprobado' ? ' active' : ''}`}
-            onClick={() => setStatusFilter('aprobado')}
-          >
-            <span>
-              <CheckCircle2 size={13} /> Aprobadas
-            </span>
-            <strong>{stats.aprobado}</strong>
-          </button>
-          <button
-            type="button"
-            className={`ad-metric bad${statusFilter === 'rechazado' ? ' active' : ''}`}
-            onClick={() => setStatusFilter('rechazado')}
-          >
-            <span>
-              <XCircle size={13} /> Rechazadas
-            </span>
-            <strong>{stats.rechazado}</strong>
-          </button>
-        </section>
-
-        <section className="ad-toolbar">
-          <label className="ad-search">
-            <Search size={17} />
-            <input
-              type="search"
-              placeholder="Buscar departamento, empresa o correo…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        </section>
-
-        {loadError && (
-          <div className="alert alert-error" role="alert">
-            {loadError}
+        {canManage && (
+          <div className="ad-tabs" role="tablist" aria-label="Secciones de administración">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'solicitudes'}
+              className={`ad-tab${view === 'solicitudes' ? ' active' : ''}`}
+              onClick={() => setView('solicitudes')}
+            >
+              <ClipboardList size={15} />
+              Solicitudes
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'correos'}
+              className={`ad-tab${view === 'correos' ? ' active' : ''}`}
+              onClick={() => setView('correos')}
+            >
+              <Mail size={15} />
+              Correos
+            </button>
           </div>
         )}
 
-        <section className="ad-workspace">
-          <div className="ad-list-panel">
-            <div className="ad-list-head desktop-only">
-              <span>Depto</span>
-              <span>Empresa</span>
-              <span>Tipo</span>
-              <span>Periodo</span>
-              <span>Estado</span>
+        {view === 'correos' && canManage ? (
+          <AuthorizedEmailsAdmin />
+        ) : (
+          <>
+            <div className="ad-intro">
+              <h1>Solicitudes de ingreso</h1>
+              <p>
+                {canManage
+                  ? 'Revisa y gestiona los registros del residencial.'
+                  : 'Consulta las solicitudes enviadas desde el formulario.'}
+              </p>
             </div>
 
-            {loading ? (
-              <div className="ad-empty">
-                <p>Cargando solicitudes…</p>
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="ad-empty">
-                <p>No hay solicitudes para mostrar</p>
-                <span>Cuando envíen el formulario, aparecerán aquí.</span>
-              </div>
-            ) : (
-              <div className="ad-list">
-                {filtered.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`ad-row${selected?.id === item.id ? ' selected' : ''}`}
-                    onClick={() => setSelected(item)}
-                  >
-                    <span className="ad-row-depto">{item.departamento}</span>
-                    <span className="ad-row-empresa">{item.empresa}</span>
-                    <span className="ad-row-tipo desktop-only">
-                      {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso}
-                    </span>
-                    <span className="ad-row-fechas desktop-only">
-                      {formatDate(item.fechaInicio)} – {formatDate(item.fechaFin)}
-                    </span>
-                    <span className={`ad-badge ad-badge-${item.status}`}>
-                      {STATUS_LABEL[item.status]}
-                    </span>
-                    <span className="ad-row-go mobile-only">
-                      <ChevronRight size={16} />
-                    </span>
-                    <span className="ad-row-mobile-meta mobile-only">
-                      {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso} ·{' '}
-                      {formatDate(item.fechaInicio)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            <section className="ad-metrics">
+              <button
+                type="button"
+                className={`ad-metric${statusFilter === 'todos' ? ' active' : ''}`}
+                onClick={() => setStatusFilter('todos')}
+              >
+                <span>Total</span>
+                <strong>{stats.total}</strong>
+              </button>
+              <button
+                type="button"
+                className={`ad-metric pending${statusFilter === 'pendiente' ? ' active' : ''}`}
+                onClick={() => setStatusFilter('pendiente')}
+              >
+                <span>
+                  <Clock3 size={13} /> Pendientes
+                </span>
+                <strong>{stats.pendiente}</strong>
+              </button>
+              <button
+                type="button"
+                className={`ad-metric ok${statusFilter === 'aprobado' ? ' active' : ''}`}
+                onClick={() => setStatusFilter('aprobado')}
+              >
+                <span>
+                  <CheckCircle2 size={13} /> Aprobadas
+                </span>
+                <strong>{stats.aprobado}</strong>
+              </button>
+              <button
+                type="button"
+                className={`ad-metric bad${statusFilter === 'rechazado' ? ' active' : ''}`}
+                onClick={() => setStatusFilter('rechazado')}
+              >
+                <span>
+                  <XCircle size={13} /> Rechazadas
+                </span>
+                <strong>{stats.rechazado}</strong>
+              </button>
+            </section>
 
-          <aside className="ad-detail desktop-panel">
-            {selected ? (
-              <DetailContent
-                selected={selected}
-                canManage={canManage}
-                onStatus={handleStatus}
-                onDelete={handleDelete}
-              />
-            ) : (
-              <div className="ad-empty compact">
-                <p>Selecciona una solicitud</p>
-                <span>El detalle completo aparecerá en este panel.</span>
+            <section className="ad-toolbar">
+              <label className="ad-search">
+                <Search size={17} />
+                <input
+                  type="search"
+                  placeholder="Buscar departamento, empresa o correo…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+            </section>
+
+            {loadError && (
+              <div className="alert alert-error" role="alert">
+                {loadError}
               </div>
             )}
-          </aside>
-        </section>
+
+            <section className="ad-workspace">
+              <div className="ad-list-panel">
+                <div className="ad-list-head desktop-only">
+                  <span>Depto</span>
+                  <span>Empresa</span>
+                  <span>Tipo</span>
+                  <span>Periodo</span>
+                  <span>Estado</span>
+                </div>
+
+                {loading ? (
+                  <div className="ad-empty">
+                    <p>Cargando solicitudes…</p>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="ad-empty">
+                    <p>No hay solicitudes para mostrar</p>
+                    <span>Cuando envíen el formulario, aparecerán aquí.</span>
+                  </div>
+                ) : (
+                  <div className="ad-list">
+                    {filtered.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`ad-row${selected?.id === item.id ? ' selected' : ''}`}
+                        onClick={() => setSelected(item)}
+                      >
+                        <span className="ad-row-depto">{item.departamento}</span>
+                        <span className="ad-row-empresa">{item.empresa}</span>
+                        <span className="ad-row-tipo desktop-only">
+                          {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso}
+                        </span>
+                        <span className="ad-row-fechas desktop-only">
+                          {formatDate(item.fechaInicio)} – {formatDate(item.fechaFin)}
+                        </span>
+                        <span className={`ad-badge ad-badge-${item.status}`}>
+                          {STATUS_LABEL[item.status]}
+                        </span>
+                        <span className="ad-row-go mobile-only">
+                          <ChevronRight size={16} />
+                        </span>
+                        <span className="ad-row-mobile-meta mobile-only">
+                          {TIPO_LABEL[item.tipoIngreso] ?? item.tipoIngreso} ·{' '}
+                          {formatDate(item.fechaInicio)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <aside className="ad-detail desktop-panel">
+                {selected ? (
+                  <DetailContent
+                    selected={selected}
+                    canManage={canManage}
+                    onStatus={handleStatus}
+                    onDelete={handleDelete}
+                  />
+                ) : (
+                  <div className="ad-empty compact">
+                    <p>Selecciona una solicitud</p>
+                    <span>El detalle completo aparecerá en este panel.</span>
+                  </div>
+                )}
+              </aside>
+            </section>
+          </>
+        )}
 
         <PoweredBy />
       </main>
 
-      {selected && (
+      {view === 'solicitudes' && selected && (
         <div className="sheet-root mobile-only" role="dialog" aria-modal="true">
           <button
             type="button"
